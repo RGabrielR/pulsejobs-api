@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
+import { MAX_SPREADSHEET_ROWS } from '../../common/limits';
 import type { CanonicalField } from '../interfaces/canonical-mapping.interface';
 import {
   PreparedSpreadsheetRow,
@@ -23,10 +24,19 @@ export class SpreadsheetImportProcessorService {
     filePath: string,
     originalFileName: string,
   ): Promise<SpreadsheetIngestionResult> {
-    const readResult = await this.spreadsheetReaderService.read(filePath, originalFileName);
+    const readResult = await this.spreadsheetReaderService.read(
+      filePath,
+      originalFileName,
+    );
 
     if (readResult.rows.length === 0) {
       throw new Error('No usable rows found in spreadsheet.');
+    }
+
+    if (readResult.rows.length > MAX_SPREADSHEET_ROWS) {
+      throw new Error(
+        `Spreadsheets are limited to ${MAX_SPREADSHEET_ROWS} rows.`,
+      );
     }
 
     const headerDetection = this.headerDetectionService.detect(readResult.rows);
@@ -36,7 +46,9 @@ export class SpreadsheetImportProcessorService {
     const mapping = this.canonicalMappingService.mapHeaders(normalizedHeaders);
 
     const dataStartIndex =
-      headerDetection.headerRowIndex === null ? 0 : headerDetection.headerRowIndex + 1;
+      headerDetection.headerRowIndex === null
+        ? 0
+        : headerDetection.headerRowIndex + 1;
 
     const preparedRows = this.prepareRows(
       readResult.rows,
@@ -56,7 +68,9 @@ export class SpreadsheetImportProcessorService {
       sheetName: readResult.sheetName,
       parserMode: mapping.mode,
       headerRowIndex:
-        headerDetection.headerRowIndex === null ? null : headerDetection.headerRowIndex + 1,
+        headerDetection.headerRowIndex === null
+          ? null
+          : headerDetection.headerRowIndex + 1,
       detectedHeaders: headerDetection.headers,
       normalizedHeaders,
       mapping,
@@ -76,7 +90,11 @@ export class SpreadsheetImportProcessorService {
   ): PreparedSpreadsheetRow[] {
     const preparedRows: PreparedSpreadsheetRow[] = [];
 
-    for (let rowIndex = dataStartIndex; rowIndex < allRows.length; rowIndex += 1) {
+    for (
+      let rowIndex = dataStartIndex;
+      rowIndex < allRows.length;
+      rowIndex += 1
+    ) {
       const sourceRow = allRows[rowIndex] ?? [];
       const rowValues = this.padRow(sourceRow, detectedHeaders.length);
       const normalizedValues = this.padRow(sourceRow, normalizedHeaders.length);
@@ -115,11 +133,15 @@ export class SpreadsheetImportProcessorService {
 
       const rowWarnings: string[] = [];
       if (mode === 'flexible') {
-        rowWarnings.push('Processed in flexible mode due to low canonical mapping confidence.');
+        rowWarnings.push(
+          'Processed in flexible mode due to low canonical mapping confidence.',
+        );
       }
 
       if (missingCanonical.length > 0) {
-        rowWarnings.push(`Missing canonical fields: ${missingCanonical.join(', ')}`);
+        rowWarnings.push(
+          `Missing canonical fields: ${missingCanonical.join(', ')}`,
+        );
       }
 
       preparedRows.push({
@@ -134,7 +156,10 @@ export class SpreadsheetImportProcessorService {
     return preparedRows;
   }
 
-  private inferValue(value: string): { value: string | number | boolean | null; type: string } {
+  private inferValue(value: string): {
+    value: string | number | boolean | null;
+    type: string;
+  } {
     const trimmed = value.trim();
     if (trimmed.length === 0) {
       return { value: null, type: 'null' };

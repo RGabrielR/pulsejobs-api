@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { extname } from 'node:path';
 import { readFile } from 'node:fs/promises';
+import { MAX_SPREADSHEET_ROWS } from '../../common/limits';
 import { SpreadsheetReadResult } from '../interfaces/spreadsheet-ingestion.interface';
 
 const EXCEL_EXTENSIONS = new Set([
@@ -14,7 +15,10 @@ const EXCEL_EXTENSIONS = new Set([
 
 @Injectable()
 export class SpreadsheetReaderService {
-  async read(filePath: string, originalFileName: string): Promise<SpreadsheetReadResult> {
+  async read(
+    filePath: string,
+    originalFileName: string,
+  ): Promise<SpreadsheetReadResult> {
     const extension = extname(originalFileName || filePath).toLowerCase();
 
     if (EXCEL_EXTENSIONS.has(extension)) {
@@ -46,7 +50,10 @@ export class SpreadsheetReaderService {
 
   private readExcel(filePath: string): SpreadsheetReadResult {
     const XLSX = require('xlsx/xlsx.js') as {
-      readFile: (path: string, options?: { cellDates?: boolean }) => {
+      readFile: (
+        path: string,
+        options?: { cellDates?: boolean; sheetRows?: number },
+      ) => {
         SheetNames: string[];
         Sheets: Record<string, unknown>;
       };
@@ -66,7 +73,11 @@ export class SpreadsheetReaderService {
     let workbook: { SheetNames: string[]; Sheets: Record<string, unknown> };
 
     try {
-      workbook = XLSX.readFile(filePath, { cellDates: false });
+      workbook = XLSX.readFile(filePath, {
+        cellDates: false,
+        // Stops a small compressed file from expanding into millions of rows.
+        sheetRows: MAX_SPREADSHEET_ROWS + 1,
+      });
     } catch {
       throw new Error('Unable to read spreadsheet file.');
     }

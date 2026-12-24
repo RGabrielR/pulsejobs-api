@@ -1,0 +1,14 @@
+body { background: #f6f6f3; }
+.swagger-ui .topbar { display: none; }
+.swagger-ui, .swagger-ui .info .title, .swagger-ui .opblock-tag, .swagger-ui .btn { font-family: system-ui, sans-serif; }
+.swagger-ui .scheme-container { padding: 0 0 1rem; background: transparent; box-shadow: none; }
+.swagger-ui .info { margin: 2.5rem 0 1.5rem; }
+.swagger-ui .info .title { color: #1b1d19; }
+.swagger-ui .info a { color: #17614a; }
+.swagger-ui .opblock-tag { border-color: #dcdcd4; }
+.swagger-ui .opblock { border-radius: 0.75rem; box-shadow: none; }
+.swagger-ui .opblock .opblock-summary-method { border-radius: 0.5rem; }
+.swagger-ui .btn { border-radius: 0.5rem; box-shadow: none; }
+.swagger-ui .btn.authorize { border-color: #17614a; color: #17614a; }
+.swagger-ui .btn.authorize svg { fill: #17614a; }
+.swagger-ui .btn.execute { border-color: #17614a; background: #17614a; }

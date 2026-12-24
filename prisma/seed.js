@@ -20,9 +20,17 @@ async function upsertUser(email, password, role) {
   });
 }
 
+function requiredPassword(name) {
+  const password = process.env[name];
+  if (!password || password.length < 12) {
+    throw new Error(`${name} is required (12 characters or more).`);
+  }
+  return password;
+}
+
 async function main() {
-  await upsertUser('admin@pulsejobs.dev', 'Admin123!', Role.ADMIN);
-  await upsertUser('user@pulsejobs.dev', 'User12345!', Role.USER);
+  await upsertUser('admin@pulsejobs.dev', requiredPassword('SEED_ADMIN_PASSWORD'), Role.ADMIN);
+  await upsertUser('user@pulsejobs.dev', requiredPassword('SEED_USER_PASSWORD'), Role.USER);
 
   console.log('Seed completed.');
 }
