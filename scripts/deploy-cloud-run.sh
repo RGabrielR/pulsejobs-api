@@ -80,9 +80,9 @@ gcloud run deploy "$SERVICE" \
   --min-instances "$MIN_INSTANCES" \
   --max-instances "$MAX_INSTANCES" \
   --cpu-throttling \
-  --no-cpu-boost \
+  --cpu-boost \
   --clear-base-image \
-  --set-env-vars "NODE_ENV=production,JWT_EXPIRES_IN=$JWT_EXPIRES_IN" \
+  --set-env-vars "NODE_ENV=production,DEMO_ENABLED=true,JWT_EXPIRES_IN=$JWT_EXPIRES_IN" \
   --set-secrets "DATABASE_URL=DATABASE_URL:latest,JWT_SECRET=JWT_SECRET:latest" \
   --service-account "$RUNTIME_SERVICE_ACCOUNT"
 

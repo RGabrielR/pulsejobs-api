@@ -1,15 +1,18 @@
+import { existsSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { INestApplication } from '@nestjs/common';
+import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { Role } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
+import { MAX_UPLOAD_BYTES } from '../src/common/limits';
 import { PrismaService } from '../src/prisma/prisma.service';
 
 const shouldRunIntegration =
-  process.env.RUN_INTEGRATION_TESTS === 'true' && Boolean(process.env.DATABASE_URL);
+  process.env.RUN_INTEGRATION_TESTS === 'true' &&
+  Boolean(process.env.DATABASE_URL);
 const describeIfIntegration = shouldRunIntegration ? describe : describe.skip;
 
 describeIfIntegration('Jobs Integration (PostgreSQL)', () => {
@@ -44,7 +47,9 @@ describeIfIntegration('Jobs Integration (PostgreSQL)', () => {
       });
     }
 
-    throw new Error(`Job ${jobId} did not reach terminal status in expected time.`);
+    throw new Error(
+      `Job ${jobId} did not reach terminal status in expected time.`,
+    );
   }
 
   beforeAll(async () => {
@@ -56,6 +61,13 @@ describeIfIntegration('Jobs Integration (PostgreSQL)', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
+    // Query defaults such as page and limit come from the DTOs, as in main.ts.
+    app.useGlobalPipes(
+      new ValidationPipe({
+        transform: true,
+        transformOptions: { enableImplicitConversion: true },
+      }),
+    );
     await app.init();
 
     prisma = app.get(PrismaService);
@@ -118,8 +130,17 @@ describeIfIntegration('Jobs Integration (PostgreSQL)', () => {
 
     expect(resultsResponse.body.total).toBe(2);
     expect(
-      resultsResponse.body.items.some((item: { status: string }) => item.status === 'FAILED'),
+      resultsResponse.body.items.some(
+        (item: { status: string }) => item.status === 'FAILED',
+      ),
     ).toBe(true);
+
+    const firstPage = await request(app.getHttpServer())
+      .get(`/jobs/${jobId}/results?page=1&limit=1`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    expect(firstPage.body).toMatchObject({ page: 1, limit: 1, total: 2 });
+    expect(firstPage.body.items).toHaveLength(1);
 
     await request(app.getHttpServer())
       .post(`/jobs/${jobId}/retry`)
@@ -127,7 +148,9 @@ describeIfIntegration('Jobs Integration (PostgreSQL)', () => {
       .expect(201);
 
     const secondTerminalState = await waitForTerminalStatus(jobId, token);
-    expect(['PARTIALLY_COMPLETED', 'COMPLETED']).toContain(secondTerminalState.status);
+    expect(['PARTIALLY_COMPLETED', 'COMPLETED']).toContain(
+      secondTerminalState.status,
+    );
 
     const summaryResponse = await request(app.getHttpServer())
       .get(`/jobs/${jobId}/download-summary`)
@@ -136,5 +159,70 @@ describeIfIntegration('Jobs Integration (PostgreSQL)', () => {
 
     expect(summaryResponse.body.attempts).toBeGreaterThanOrEqual(2);
     expect(summaryResponse.body.failedRows).toBeGreaterThanOrEqual(0);
+  });
+
+  describe('demo sessions', () => {
+    const startDemo = () => request(app.getHttpServer()).post('/auth/demo');
+
+    afterEach(() => {
+      delete process.env.DEMO_ENABLED;
+    });
+
+    it('is off unless DEMO_ENABLED is true', async () => {
+      await startDemo().expect(404);
+    });
+
+    it('isolates visitors from each other', async () => {
+      process.env.DEMO_ENABLED = 'true';
+      const [first, second] = [
+        (await startDemo()).body,
+        (await startDemo()).body,
+      ];
+      expect(first.user.role).toBe('USER');
+
+      const upload = await request(app.getHttpServer())
+        .post('/jobs/import')
+        .set('Authorization', `Bearer ${first.accessToken}`)
+        .attach('file', Buffer.from('name,email\nAna,ana@example.com'), 'a.csv')
+        .expect(201);
+      await waitForTerminalStatus(upload.body.id, first.accessToken);
+
+      await request(app.getHttpServer())
+        .get(`/jobs/${upload.body.id}`)
+        .set('Authorization', `Bearer ${second.accessToken}`)
+        .expect(403);
+    });
+
+    it('removes expired sessions with their data, and nothing else', async () => {
+      process.env.DEMO_ENABLED = 'true';
+      const { accessToken, user } = (await startDemo()).body;
+      const upload = await request(app.getHttpServer())
+        .post('/jobs/import')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .attach('file', Buffer.from('name,email\nAna,ana@example.com'), 'a.csv')
+        .expect(201);
+      await waitForTerminalStatus(upload.body.id, accessToken);
+      const longAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+      await prisma.user.updateMany({ data: { createdAt: longAgo } });
+
+      await startDemo().expect(201);
+
+      expect(
+        await prisma.user.findUnique({ where: { id: user.id } }),
+      ).toBeNull();
+      expect(await prisma.job.count()).toBe(0);
+      expect(existsSync(upload.body.upload.storagePath)).toBe(false);
+      expect(await prisma.user.count({ where: { role: Role.ADMIN } })).toBe(1);
+    });
+
+    it('rejects files over the size limit', async () => {
+      process.env.DEMO_ENABLED = 'true';
+      const { accessToken } = (await startDemo()).body;
+      await request(app.getHttpServer())
+        .post('/jobs/import')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .attach('file', Buffer.alloc(MAX_UPLOAD_BYTES + 1, 'a'), 'big.csv')
+        .expect(413);
+    });
   });
 });

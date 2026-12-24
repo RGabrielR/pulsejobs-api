@@ -23,6 +23,8 @@ import {
 import { Role } from '@prisma/client';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
+import { Throttle } from '@nestjs/throttler';
+import { MAX_UPLOAD_BYTES, STRICT_RATE_LIMIT } from '../common/limits';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
@@ -46,6 +48,7 @@ export class JobsController {
   constructor(private readonly jobsService: JobsService) {}
 
   @Post('import')
+  @Throttle(STRICT_RATE_LIMIT)
   @ApiOperation({
     summary:
       'Upload a spreadsheet (.csv/.xlsx/.xls/.xlsm/.xlsb/.xltx/.xltm) and create an async import job',
@@ -66,6 +69,7 @@ export class JobsController {
   @ApiCreatedResponse({ type: JobResponseDto })
   @UseInterceptors(
     FileInterceptor('file', {
+      limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 },
       storage: diskStorage({
         destination: (_req, _file, callback) => {
           mkdirSync(uploadDestination, { recursive: true });
@@ -78,12 +82,17 @@ export class JobsController {
       }),
     }),
   )
-  importCsv(@UploadedFile() file: Express.Multer.File, @CurrentUser() user: AuthUser) {
+  importCsv(
+    @UploadedFile() file: Express.Multer.File,
+    @CurrentUser() user: AuthUser,
+  ) {
     return this.jobsService.importCsv(file, user);
   }
 
   @Get()
-  @ApiOperation({ summary: 'List jobs for current user (or all jobs for admin)' })
+  @ApiOperation({
+    summary: 'List jobs for current user (or all jobs for admin)',
+  })
   listJobs(@Query() query: ListJobsQueryDto, @CurrentUser() user: AuthUser) {
     return this.jobsService.listJobs(query, user);
   }
@@ -122,7 +131,9 @@ export class JobsController {
 
   @Post(':id/retry')
   @Roles(Role.ADMIN)
-  @ApiOperation({ summary: 'Retry a failed or partially completed job (admin only)' })
+  @ApiOperation({
+    summary: 'Retry a failed or partially completed job (admin only)',
+  })
   retry(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     return this.jobsService.retryJob(id, user);
   }

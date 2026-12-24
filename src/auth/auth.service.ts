@@ -37,7 +37,7 @@ export class AuthService {
       },
     });
 
-    return this.buildAuthResponse(user);
+    return this.issueToken(user);
   }
 
   async login(dto: LoginDto) {
@@ -49,20 +49,22 @@ export class AuthService {
       throw new UnauthorizedException('Invalid email or password.');
     }
 
-    const passwordMatches = await bcrypt.compare(dto.password, user.passwordHash);
+    const passwordMatches = await bcrypt.compare(
+      dto.password,
+      user.passwordHash,
+    );
     if (!passwordMatches) {
       throw new UnauthorizedException('Invalid email or password.');
     }
 
-    return this.buildAuthResponse(user);
+    return this.issueToken(user);
   }
 
-  private async buildAuthResponse(user: User) {
-    const accessToken = await this.jwtService.signAsync({
-      sub: user.id,
-      email: user.email,
-      role: user.role,
-    });
+  async issueToken(user: User, expiresInSeconds?: number) {
+    const accessToken = await this.jwtService.signAsync(
+      { sub: user.id, email: user.email, role: user.role },
+      expiresInSeconds ? { expiresIn: expiresInSeconds } : {},
+    );
 
     return {
       accessToken,

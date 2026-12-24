@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PulseJobs console</title>
+    <meta name="description" content="Upload a messy spreadsheet and watch it become clean, validated rows." />
+    <meta name="robots" content="noindex" />
+    <link rel="stylesheet" href="/console.css" />
+    <script src="/console.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <strong>PulseJobs</strong>
+      <nav>
+        <a href="/api/docs">API docs</a>
+        <a href="https://github.com/RGabrielR/pulsejobs-api">GitHub</a>
+      </nav>
+    </header>
+    <main>
+      <h1>Messy spreadsheet in, clean rows out</h1>
+      <p class="lead">
+        Pick a file. The API queues a job, works out which column is which, and checks every row.
+      </p>
+
+      <section class="card" aria-labelledby="input-title">
+        <h2 id="input-title">1. Input</h2>
+        <div class="samples" id="samples" role="group" aria-label="Sample files"></div>
+        <pre id="preview" tabindex="0" aria-label="File contents"></pre>
+        <div class="actions">
+          <button type="button" id="run">Run import</button>
+          <label class="file">
+            Upload your own
+            <input type="file" id="file" accept=".csv,.xlsx,.xls" />
+          </label>
+          <small>Up to 2 MB. Demo files are private to you and get deleted.</small>
+        </div>
+      </section>
+
+      <p id="status" role="status"></p>
+
+      <div id="output" hidden>
+        <section class="card" aria-labelledby="mapping-title">
+          <h2 id="mapping-title">2. Columns</h2>
+          <p id="mapping-summary"></p>
+          <ul class="mapping" id="mapping"></ul>
+        </section>
+        <section class="card" aria-labelledby="rows-title">
+          <h2 id="rows-title">3. Rows</h2>
+          <dl class="stats" id="stats"></dl>
+          <div class="table">
+            <table>
+              <thead>
+                <tr><th>Row</th><th>Result</th><th>Clean data</th><th>Detail</th></tr>
+              </thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>

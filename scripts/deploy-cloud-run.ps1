@@ -121,9 +121,9 @@ $deployArgs = @(
   "--min-instances", "$MinInstances",
   "--max-instances", "$MaxInstances",
   "--cpu-throttling",
-  "--no-cpu-boost",
+  "--cpu-boost",
   "--clear-base-image",
-  "--set-env-vars", "NODE_ENV=production,JWT_EXPIRES_IN=$JwtExpiresIn",
+  "--set-env-vars", "NODE_ENV=production,DEMO_ENABLED=true,JWT_EXPIRES_IN=$JwtExpiresIn",
   "--set-secrets", "DATABASE_URL=DATABASE_URL:latest,JWT_SECRET=JWT_SECRET:latest",
   "--service-account", $RuntimeServiceAccount
 )

@@ -8,6 +8,7 @@ The API lets authenticated users upload spreadsheet files that are processed asy
 
 ## Features
 
+- Visual console at `/`, with one-click demo sessions (`POST /api/auth/demo`)
 - JWT authentication (`register`, `login`)
 - Role-based access control (`ADMIN`, `USER`)
 - Async job processing without external queues
@@ -18,7 +19,8 @@ The API lets authenticated users upload spreadsheet files that are processed asy
 - Structured JSON request logs with `x-request-id` trace propagation and latency metrics
 - Swagger/OpenAPI docs at `/api/docs`
 - Global request validation and structured error responses
-- Helmet + throttling
+- Helmet + per-IP throttling, with stricter limits on auth and uploads
+- Uploads limited to 2 MB and 5000 rows
 - PostgreSQL + Prisma
 
 ## Architecture
@@ -78,6 +80,7 @@ Copy `.env.example` to `.env` and set values:
 - `JWT_SECRET`
 - `JWT_EXPIRES_IN (seconds)`
 - `PORT`
+- `DEMO_ENABLED`: `true` lets visitors open a private one-hour session. Expired sessions and their files are removed when the next one starts.
 
 Example PostgreSQL URL:
 
@@ -105,6 +108,8 @@ npm run prisma:migrate -- --name init
 
 ### 5. Seed initial users
 
+Set `SEED_ADMIN_PASSWORD` and `SEED_USER_PASSWORD` first (12 characters or more).
+
 ```bash
 npm run db:seed
 ```
@@ -114,6 +119,8 @@ npm run db:seed
 ```bash
 npm run start:dev
 ```
+
+Console: `http://localhost:3000`
 
 App base URL: `http://localhost:3000/api`
 
@@ -220,12 +227,8 @@ The job fails only for unreadable/corrupted files, empty usable data, or unexpec
 
 ## Sample Seed Users
 
-- Admin:
-  - email: `admin@pulsejobs.dev`
-  - password: `Admin123!`
-- User:
-  - email: `user@pulsejobs.dev`
-  - password: `User12345!`
+- Admin: `admin@pulsejobs.dev`, password from `SEED_ADMIN_PASSWORD`
+- User: `user@pulsejobs.dev`, password from `SEED_USER_PASSWORD`
 
 ## Scripts
 
