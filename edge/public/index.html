@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PulseJobs: a job queue you can break</title>
+<meta name="description" content="A live API for background jobs. Make a worker crash, repeat a request or flood the queue, and watch it recover.">
+<meta name="theme-color" content="#13131c">
+<link rel="icon" href="/icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400..700&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/"><img src="/icon.svg" alt="" width="28" height="28">PulseJobs</a>
+  <nav><a href="/docs">API reference</a><a href="https://github.com/RGabrielR/pulsejobs-api" target="_blank" rel="noopener">GitHub</a></nav>
+</header>
+<main>
+  <section class="intro">
+    <h1>A job queue you can break</h1>
+    <p>Apps hand slow work, like sending an email or building a report, to a queue. The hard part is what happens when something fails. Pick a failure and watch the API recover.</p>
+  </section>
+
+  <section class="scenarios" id="scenarios" aria-label="Scenarios"></section>
+
+  <section class="board" aria-labelledby="board-title">
+    <div class="board-head">
+      <h2 id="board-title">Your queue <span id="summary"></span></h2>
+      <ul class="key"><li class="succeeded">Done</li><li class="failed">Failed</li><li class="lost">Worker lost</li><li class="wait">Waiting to retry</li></ul>
+    </div>
+    <ol id="jobs"></ol>
+    <p id="empty">Nothing here yet. Each job you run appears as a line that grows with time.</p>
+  </section>
+
+  <section class="wire" aria-labelledby="wire-title">
+    <h2 id="wire-title">Last request</h2>
+    <p id="wire-note">The buttons above call the public API. The exact request and its response show up here.</p>
+    <div class="panes" id="panes" hidden>
+      <pre id="request" tabindex="0" aria-label="Request"></pre>
+      <pre id="response" tabindex="0" aria-label="Response"></pre>
+    </div>
+  </section>
+
+  <section class="design" aria-labelledby="design-title">
+    <h2 id="design-title">How it is built</h2>
+    <dl>
+      <div><dt>Durable by default</dt><dd>A job is written to SQLite before the API answers 202. Restarting the process loses nothing.</dd></div>
+      <div><dt>Leases, not locks</dt><dd>A worker holds a job for four seconds. If it goes silent, the job returns to the queue.</dd></div>
+      <div><dt>Patient retries</dt><dd>Waits double after each failure, with random jitter so jobs do not all come back at once.</dd></div>
+      <div><dt>Isolated workspaces</dt><dd>Every visitor gets a private queue, with rate limits. It deletes itself after one hour.</dd></div>
+    </dl>
+    <p>The work is simulated, since nothing useful needs sending from a demo. The queue, retries, leases and storage are real and run on Cloudflare Durable Objects.</p>
+  </section>
+</main>
+<noscript>This console needs JavaScript. The API works without it.</noscript>
+</body>
+</html>

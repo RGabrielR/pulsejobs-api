@@ -1,3 +1,5 @@
+> **Live version:** [`edge/`](edge/) is the job queue and console published at <https://pulsejobs.gabrielalabi.site>. The NestJS service described below is the earlier spreadsheet-import API.
+
 # PulseJobs API
 
 PulseJobs API is a production-style NestJS backend MVP for asynchronous spreadsheet import processing.
