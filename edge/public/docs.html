@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>API reference: PulseJobs</title>
+<meta name="description" content="Endpoints, errors and guarantees of the PulseJobs API.">
+<link rel="icon" href="/icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400..700&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/"><img src="/icon.svg" alt="" width="28" height="28">PulseJobs</a>
+  <nav><a href="/openapi.json">OpenAPI file</a><a href="https://github.com/RGabrielR/pulsejobs-api" target="_blank" rel="noopener">GitHub</a></nav>
+</header>
+<main class="docs">
+  <section class="intro">
+    <h1>API reference</h1>
+    <p>No sign-up. Create a workspace, use its token for an hour, and everything in it is deleted.</p>
+  </section>
+
+  <section>
+    <h2>Try it from a terminal</h2>
+<pre tabindex="0"><code>API=https://pulsejobs.gabrielalabi.site
+TOKEN=$(curl -sX POST $API/v1/workspaces | sed 's/.*"token":"\([^"]*\)".*/\1/')
+
+curl -iX POST $API/v1/jobs \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Idempotency-Key: order-42" \
+  -H "Content-Type: application/json" \
+  -d '{"type":"email.send","scenario":"flaky"}'
+
+curl "$API/v1/jobs?limit=5" -H "Authorization: Bearer $TOKEN"</code></pre>
+  </section>
+
+  <section>
+    <h2>Endpoints</h2>
+    <table>
+      <tr><td><code><span class="method">POST</span> /v1/workspaces</code></td><td>Create a private queue and get its token. The only call that needs no token.</td></tr>
+      <tr><td><code><span class="method">POST</span> /v1/jobs</code></td><td>Enqueue a job. Answers 202 with a <code>Location</code> to follow.</td></tr>
+      <tr><td><code><span class="method">GET</span> /v1/jobs</code></td><td>List jobs, newest first. Filter by <code>status</code>, page with <code>cursor</code> and <code>limit</code>.</td></tr>
+      <tr><td><code><span class="method">GET</span> /v1/jobs/{id}</code></td><td>One job with every attempt. Send <code>If-None-Match</code> to get an empty 304 when nothing changed.</td></tr>
+      <tr><td><code><span class="method">POST</span> /v1/jobs/{id}/cancel</code></td><td>Cancel a job that is still waiting.</td></tr>
+      <tr><td><code><span class="method">POST</span> /v1/jobs/{id}/replay</code></td><td>Give a dead job four more attempts. Its history stays.</td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>Fields when creating a job</h2>
+    <table>
+      <tr><td><code>type</code></td><td><code>email.send</code>, <code>invoice.create</code> or <code>report.build</code>.</td></tr>
+      <tr><td><code>scenario</code></td><td>How the simulated work behaves: <code>ok</code>, <code>flaky</code> (fails twice), <code>crash</code> (the first worker disappears) or <code>broken</code> (always fails).</td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>Safe retries</h2>
+    <p>Send an <code>Idempotency-Key</code> and repeat the request as many times as you need: you get the original job back with <code>Idempotent-Replayed: true</code>. Reusing a key with a different body is an error, because it usually hides a bug.</p>
+  </section>
+
+  <section>
+    <h2>Errors</h2>
+    <p>Every error uses the same shape, <code>application/problem+json</code> from RFC 9457. The <code>title</code> is a stable code for your program and the <code>detail</code> is for people.</p>
+    <table>
+      <tr id="missing_token"><td><code>401 missing_token</code></td><td>There is no bearer token.</td></tr>
+      <tr id="invalid_token"><td><code>401 invalid_token</code></td><td>The token is unknown or its hour is over.</td></tr>
+      <tr id="job_not_found"><td><code>404 job_not_found</code></td><td>The job is not in this workspace.</td></tr>
+      <tr id="not_cancellable"><td><code>409 not_cancellable</code></td><td>The job is already running or finished.</td></tr>
+      <tr id="not_replayable"><td><code>409 not_replayable</code></td><td>Only dead jobs can be replayed.</td></tr>
+      <tr id="invalid_field"><td><code>422 invalid_field</code></td><td>The detail says which field and what it accepts.</td></tr>
+      <tr id="idempotency_key_reused"><td><code>422 idempotency_key_reused</code></td><td>Same key, different body.</td></tr>
+      <tr id="rate_limited"><td><code>429 rate_limited</code></td><td>Wait the seconds in <code>Retry-After</code>.</td></tr>
+      <tr id="queue_full"><td><code>429 queue_full</code></td><td>The workspace holds 60 open jobs, or 300 in total.</td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>Guarantees</h2>
+    <p>Jobs run at least once: a worker can finish and crash before saying so, and then the job runs again. Handlers should be safe to repeat. Up to three jobs run at a time in each workspace, oldest first.</p>
+  </section>
+</main>
+</body>
+</html>
